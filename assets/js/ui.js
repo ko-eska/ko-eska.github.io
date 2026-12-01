@@ -246,7 +246,7 @@ function appDetail(a) {
       <h2 id="drawer-title" class="dhead__title">${esc(a.ad_tr)}</h2>
       <div class="dhead__tags">${sourceTag(a)}${levelTag(a.seviye)}<span class="tag tag--area">${esc(a.grup || '')}</span>${a.otomatik_gelen ? '<span class="tag">Otomatik kurulur</span>' : ''}</div>
       <div class="dhead__actions">
-        <button type="button" class="btn btn--ghost" data-ask="${esc(`Odoo standart ${a.name} (${a.ad_tr}) uygulaması ne işe yarar? Bizim depolarımızda bunu tamamlayan hangi modüller var?`)}">Asistana sor</button>
+        <button type="button" class="btn btn--ghost" data-ask="${esc(`${a.ad_tr} (${a.name}) kullanan bir müşteri için ESKA ve External depolarımızda hangi tamamlayıcı modüller var?`)}">Asistana sor</button>
       </div>
     </header>
     <div class="drawer__body">

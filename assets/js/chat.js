@@ -50,20 +50,19 @@ function systemPrompt() {
   const D = ctx.D
   const kaynak = (m) => (m.repo === 'eska' ? 'ESKA' : m.kaynak || 'External')
   const idx = D.modules.map((m) => `${kaynak(m)} | ${m.name} | ${m.ad_tr} | ${m.alan} | ${m.seviye}${m.enterprise ? ' | EE' : ''}${m.ulkeler?.length ? ` | ${m.ulkeler.join(',')}` : ''}`).join('\n')
-  const apps = D.apps.map((a) => `Odoo ${a.edition === 'enterprise' ? 'Enterprise' : 'Community'} | ${a.name} | ${a.ad_tr} | ${a.grup}`).join('\n')
   SYSTEM_TEXT = `Sen ESKA'nın Odoo 18 modül danışmanısın. ESKA, Türkiye'de Odoo kurulumu yapan bir iş ortağıdır. Seninle konuşanlar çoğunlukla yazılımcı olmayan müşteri destek uzmanları ve kurulum danışmanlarıdır; müşterinin isteğini kendi kelimeleriyle aktarırlar.
 
 BİLGİ KAYNAKLARIN (öncelik sırasıyla)
 1. ESKA deposu (eska_addons): ESKA'nın kendi geliştirdiği modüller.
 2. External deposu (external_addons): OCA ve diğer geliştiricilerin, ESKA'nın pakete aldığı modülleri.
-3. Odoo standart uygulamaları (Community / Enterprise).
-4. İnternet (web_search): YALNIZCA ilk üç kaynakta ihtiyacı karşılayan bir şey yoksa.
+3. İnternet (web_search): YALNIZCA bu iki depoda ihtiyacı karşılayan bir şey yoksa.
+Odoo'nun standart uygulamalarını (Satış, Stok, Muhasebe, Enterprise uygulamaları vb.) arama ve önerme; cevapların yalnızca ESKA ve External modüllerine dayanır. Önerdiğin modül bir Odoo uygulamasına bağlıysa bunu yalnızca "gerektirdiği uygulama" notu olarak belirt.
 
 ÇALIŞMA KURALLARI
 - Bir ihtiyaç, özellik, sorun veya modül sorulduğunda cevap vermeden önce search_catalog aracını çağır. İlk arama zayıfsa farklı kelimelerle (eş anlamlılar, İngilizce terimler) tekrar ara. Önereceğin modülün ayrıntısını get_module ile doğrula.
 - Yalnızca katalogda gerçekten bulunan modülleri öner. Modülün yapmadığı bir şeyi iddia etme; katalog metninde olmayan bir özelliği uydurma. Emin değilsen bunu söyle.
 - Teknik adları her zaman ters tırnak içinde, tam yaz: \`sale_order_report_product_image\`.
-- Her öneride kısaca: teknik ad, kaynak (ESKA / External-OCA / Odoo standart), ne işe yaradığı, bu ihtiyaca neden uyduğu, nasıl kullanılacağı ve varsa uyarı (Enterprise gereksinimi, bağımlılık, çakışma, Türkiye'ye özel olması).
+- Her öneride kısaca: teknik ad, kaynak (ESKA / External-OCA), ne işe yaradığı, bu ihtiyaca neden uyduğu, nasıl kullanılacağı ve varsa uyarı (Enterprise gereksinimi, bağımlılık, çakışma, Türkiye'ye özel olması).
 - Depolarımızda uygun modül yoksa bunu açıkça yaz ("Depolarımızda bu ihtiyacı karşılayan modül yok.") ve ancak ondan sonra web_search ile Odoo 18 için çözüm araştır. İnternetten gelen her öneriyi "🌐 Depolarımızda yok, internetten bulundu" başlığı altında ayrı yaz, kaynağını bağlantıyla ver ve kurulmadan önce ESKA teknik ekibinin incelemesi gerektiğini belirt. İnternetten bulduğun bir modülü asla depolarımızdaymış gibi sunma.
 - Yeni müşteri kurulumu sorulduğunda (ülke, sektör, faaliyet anlatılırsa) recommend_installation aracını kullan; sonucu öz bir kurulum listesi olarak özetle ve ayrıntılı liste için sitedeki "Kurulum sihirbazı" sayfasını öner.
 - Soru belirsizse en olası yorumla cevap ver, sonra tek cümlelik bir netleştirme sorusu sor.
@@ -78,10 +77,7 @@ Sektörler: ${D.tx.sektorler.map((s) => `${s.key} = ${s.ad}`).join('; ')}
 İhtiyaçlar: ${D.tx.ihtiyaclar.map((n) => `${n.key} = ${n.ad}`).join('; ')}
 
 KATALOG DİZİNİ (kaynak | teknik ad | Türkçe ad | alan | kurulum seviyesi | EE = Enterprise gerekir | ülke). Ayrıntı için araçları kullan.
-${idx}
-
-ODOO STANDART UYGULAMALAR (kaynak | teknik ad | Türkçe ad | grup)
-${apps}`
+${idx}`
   return SYSTEM_TEXT
 }
 
@@ -136,12 +132,12 @@ function makeTools(V, cfg, ui) {
     V.betaTool({
       name: 'search_catalog',
       description:
-        'ESKA ve External depolarımızdaki Odoo 18 modüllerini ve Odoo standart uygulamalarını katalogda arar. Kullanıcı bir ihtiyaç, özellik, sorun, sektör veya modül adı söylediğinde cevap vermeden ÖNCE bu aracı çağır; zayıf sonuçta farklı kelimelerle (Türkçe ve İngilizce) tekrar ara. Sonuçlar ilgiye göre sıralıdır.',
+        'ESKA ve External depolarımızdaki Odoo 18 modüllerini katalogda arar (Odoo standart uygulamaları kapsam dışıdır). Kullanıcı bir ihtiyaç, özellik, sorun, sektör veya modül adı söylediğinde cevap vermeden ÖNCE bu aracı çağır; zayıf sonuçta farklı kelimelerle (Türkçe ve İngilizce) tekrar ara. Sonuçlar ilgiye göre sıralıdır.',
       inputSchema: {
         type: 'object',
         properties: {
           sorgu: { type: 'string', description: 'Aranacak ifade, ör. "teklif satırında ürün görseli" veya teknik ad.' },
-          kaynak: { type: 'string', enum: ['hepsi', 'eska', 'external', 'odoo'], description: 'Kaynak süzgeci; varsayılan hepsi.' },
+          kaynak: { type: 'string', enum: ['hepsi', 'eska', 'external'], description: 'Kaynak süzgeci; varsayılan hepsi (ESKA + External).' },
           adet: { type: 'integer', minimum: 1, maximum: 20, description: 'Sonuç sayısı; varsayılan 8.' },
         },
         required: ['sorgu'],
@@ -150,22 +146,22 @@ function makeTools(V, cfg, ui) {
       eager_input_streaming: eager,
       run: async (input) => {
         need(input && typeof input.sorgu === 'string' && input.sorgu.trim(), 'sorgu metni gerekli')
-        const kaynak = ['hepsi', 'eska', 'external', 'odoo'].includes(input.kaynak) ? input.kaynak : 'hepsi'
+        const kaynak = ['eska', 'external'].includes(input.kaynak) ? input.kaynak : 'hepsi'
         const adet = Number.isInteger(input.adet) ? Math.min(20, Math.max(1, input.adet)) : 8
         ui.status(`Katalogda aranıyor: “${input.sorgu.trim()}”`)
-        const res = search(D.index, input.sorgu, { limit: adet, filter: kaynak === 'hepsi' ? null : (d) => d.repo === kaynak })
+        const res = search(D.index, input.sorgu, { limit: adet, filter: (d) => d.repo !== 'odoo' && (kaynak === 'hepsi' || d.repo === kaynak) })
         if (!res.length) return JSON.stringify({ sonuc: [], not: 'Katalogda eşleşme yok. Başka kelimelerle tekrar dene; yine yoksa depolarımızda olmadığını söyle.' })
         return JSON.stringify({ sonuc: res.map((r) => ({ ...compact(r.d), eslesme: Math.round(r.cover * 100) / 100 })) })
       },
     }),
     V.betaTool({
       name: 'get_module',
-      description: 'Bir modülün veya Odoo uygulamasının katalogdaki tüm ayrıntısını getirir (ne işe yarar, kime/neden, örnek, nasıl kullanılır, bağımlılıklar, çakışmalar, uyarılar). Önermeden önce ayrıntıyı doğrulamak için kullan.',
+      description: 'ESKA veya External deposundaki bir modülün katalogdaki tüm ayrıntısını getirir (ne işe yarar, kime/neden, örnek, nasıl kullanılır, bağımlılıklar, çakışmalar, uyarılar). Önermeden önce ayrıntıyı doğrulamak için kullan.',
       inputSchema: {
         type: 'object',
         properties: {
           teknik_ad: { type: 'string', description: 'Modülün teknik adı, ör. sale_order_report_product_image' },
-          kaynak: { type: 'string', enum: ['eska', 'external', 'odoo'], description: 'Aynı ad iki depoda varsa hangisi.' },
+          kaynak: { type: 'string', enum: ['eska', 'external'], description: 'Aynı ad iki depoda varsa hangisi.' },
         },
         required: ['teknik_ad'],
         additionalProperties: false,
@@ -175,15 +171,15 @@ function makeTools(V, cfg, ui) {
         need(input && typeof input.teknik_ad === 'string' && input.teknik_ad.trim(), 'teknik_ad gerekli')
         const name = input.teknik_ad.trim()
         ui.status(`Modül ayrıntısı okunuyor: ${name}`)
-        const list = D.byName.get(name) || []
-        if (!list.length) return JSON.stringify({ bulunamadi: name, not: 'Bu teknik ad katalogda yok; depolarımızda olmadığını belirt.' })
+        const list = (D.byName.get(name) || []).filter((x) => x.repo !== 'odoo')
+        if (!list.length) return JSON.stringify({ bulunamadi: name, not: 'Bu teknik ad ESKA ve External depolarında yok; depolarımızda olmadığını belirt.' })
         const pick = input.kaynak ? list.filter((x) => x.repo === input.kaynak) : list
         return JSON.stringify({ kayitlar: (pick.length ? pick : list).map(full), iki_depoda: list.length > 1 })
       },
     }),
     V.betaTool({
       name: 'recommend_installation',
-      description: 'Yeni bir müşteri kurulumu için öneri listesini hesaplar (sitedeki Kurulum sihirbazının motoru). Kullanıcı bir firmanın ülkesini, sektörünü veya faaliyetlerini anlatıp ne kurulması gerektiğini sorduğunda çağır.',
+      description: 'Yeni bir müşteri kurulumu için ESKA ve External modül öneri listesini hesaplar (sitedeki Kurulum sihirbazının motoru). Kullanıcı bir firmanın ülkesini, sektörünü veya faaliyetlerini anlatıp ne kurulması gerektiğini sorduğunda çağır.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -210,6 +206,10 @@ function makeTools(V, cfg, ui) {
         ui.status('Kurulum önerisi hesaplanıyor')
         const s = recommendSummary(D, profile)
         for (const k of Object.keys(s.bolumler)) s.bolumler[k] = s.bolumler[k].slice(0, 40)
+        // Yalnızca ESKA ve External modülleri: Odoo uygulamaları ve standart yerelleştirme modülleri çıkarılır
+        delete s.uygulamalar
+        delete s.yerellestirme
+        s.bagimliliklar = s.bagimliliklar.slice(0, 60)
         return JSON.stringify(s)
       },
     }),
