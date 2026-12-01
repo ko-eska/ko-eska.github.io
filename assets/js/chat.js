@@ -4,8 +4,8 @@
 //   - search_catalog / get_module / recommend_installation: tarayıcıdaki şifresi çözülmüş katalog üzerinde çalışır
 //   - web_search: Anthropic sunucu aracı; yalnızca depolarımızda karşılık yoksa kullanılır
 // Hesap/anahtar değişimi: Ayarlar sayfası (tarayıcıya özel) veya config/site.config.json → build_site.py (herkes için).
-import { $, $$, esc, store, loadVendor, toast, fmtInt, debounce } from './util.js'
-import { search } from './search.js'
+import { $, $$, esc, store, loadVendor, toast, fmtInt, debounce, download } from './util.js'
+import { search, tokenize } from './search.js'
 import { ctx } from './ui.js'
 import { recommendSummary } from './engine.js'
 
@@ -216,6 +216,63 @@ function makeTools(V, cfg, ui) {
   ]
 }
 
+// ---------------------------------------------------------------- cevap hafızası
+// Her başarılı ilk soru-cevap bu tarayıcıda saklanır. Aynı veya çok benzer soru tekrar gelince
+// API'ye gidilmez, kayıtlı cevap gösterilir (ücretsiz). Ekip ortak hafızası: Ayarlar → Dışa aktar →
+// catalog/ogrenilen/ klasörüne koyup siteyi yeniden derleyin; o cevaplar herkese ücretsiz gelir.
+const MEMORY_KEY = 'eska-rehber:cevap-hafizasi'
+const MEMORY_MAX = 300
+const MEMORY_DAYS = 90
+const MATCH = 0.75
+
+// Soruların çoğunda geçen ve anlamı değiştirmeyen kelimeler (karşılaştırmada yok sayılır)
+const GENEL = /^(modul|kurul|kurma|kurac|kurab|muste|firma|sirke|gerek|istiy|lazim|olmal|yapil|kullan|sistem)/
+const sig = (text) => [...new Set(tokenize(text).filter((t) => !GENEL.test(t)))]
+// Türkçe ekler için kaba kök eşleşmesi: ilk 4–5 harf aynıysa aynı kelime ("ürün" ≈ "ürünleri", "satır" ≠ "satış")
+function sameWord(x, y) {
+  const n = Math.min(x.length, y.length, 5)
+  return n >= 4 ? x.slice(0, n) === y.slice(0, n) : x === y
+}
+function similarity(a, b) {
+  const used = new Set()
+  let common = 0
+  for (const x of a) {
+    const i = b.findIndex((y, j) => !used.has(j) && sameWord(x, y))
+    if (i >= 0) {
+      used.add(i)
+      common++
+    }
+  }
+  return common / (a.length + b.length - common || 1)
+}
+function localMemory() {
+  const arr = store.get(MEMORY_KEY, [])
+  const limit = Date.now() - MEMORY_DAYS * 86400000
+  return Array.isArray(arr) ? arr.filter((e) => e && typeof e.soru === 'string' && typeof e.cevap === 'string' && (e.t || 0) > limit) : []
+}
+function findAnswer(question) {
+  const q = sig(question)
+  if (!q.length) return null
+  let best = null
+  let score = 0
+  const pool = [...localMemory().map((e) => ({ ...e, ortak: false })), ...(ctx.D.ogrenilen || []).map((e) => ({ ...e, ortak: true }))]
+  for (const e of pool) {
+    const sc = similarity(q, sig(e.soru))
+    if (sc > score || (sc === score && best?.ortak && !e.ortak)) {
+      best = e
+      score = sc
+    }
+  }
+  return score >= MATCH ? best : null
+}
+function remember(soru, cevap, kaynaklar) {
+  const q = sig(soru)
+  if (!q.length) return
+  const rest = localMemory().filter((e) => similarity(q, sig(e.soru)) < MATCH)
+  const list = [{ soru, cevap, kaynaklar: kaynaklar || [], t: Date.now() }, ...rest].slice(0, MEMORY_MAX)
+  if (!store.set(MEMORY_KEY, list)) store.set(MEMORY_KEY, list.slice(0, 50))
+}
+
 // ---------------------------------------------------------------- sohbet sayfası
 function chatKey() {
   return `eska-rehber:sohbet:${ctx.user?.e || 'anonim'}`
@@ -318,6 +375,7 @@ export function renderChat(root, navigate, params = {}) {
       <div class="msg__body">${t.text ? await md(t.text) : t.pending ? '<p class="muted">Düşünüyor…</p>' : ''}</div>
       ${sources ? `<div class="msg__sources"><h3>İnternet kaynakları</h3><ul>${sources}</ul></div>` : ''}
       ${t.note ? `<p class="msg__note">${esc(t.note)}</p>` : ''}
+      ${t.cached ? `<p class="msg__cached"><button type="button" class="iconbtn" data-act="refresh" data-q="${esc(t.soru)}" title="API'ye sorup hafızadaki cevabı günceller">Yeniden sor</button></p>` : ''}
       ${usage}`
     linkifyModules(el)
   }
@@ -357,9 +415,31 @@ export function renderChat(root, navigate, params = {}) {
     return `Beklenmeyen hata: ${err?.message || err}`
   }
 
-  async function send(text) {
+  async function showCached(text, hit) {
+    const userTurn = { role: 'user', text }
+    const turn = { role: 'assistant', text: hit.cevap, chips: [hit.ortak ? 'Ekip hafızasından cevap (ücretsiz)' : 'Daha önce soruldu, kayıtlı cevap (ücretsiz)'], sources: hit.kaynaklar || [], cached: true, soru: text }
+    view.push(userTurn, turn)
+    history = [...history, { role: 'user', content: text }, { role: 'assistant', content: hit.cevap }]
+    if (log.querySelector('.chat__empty')) log.innerHTML = ''
+    const uEl = document.createElement('article')
+    const aEl = document.createElement('article')
+    log.append(uEl, aEl)
+    await renderTurn(userTurn, uEl)
+    await renderTurn(turn, aEl)
+    log.scrollTop = log.scrollHeight
+    input.value = ''
+    persist()
+    input.focus()
+  }
+
+  async function send(text, { force = false } = {}) {
     text = text.trim()
     if (!text || busy) return
+    // Sohbetin ilk sorusu hafızada varsa API'ye gidilmez (takip soruları önceki bağlama bağlı olduğu için hep sorulur)
+    if (!force && !history.length) {
+      const hit = findAnswer(text)
+      if (hit) return showCached(text, hit)
+    }
     const cfg = aiConfig()
     if (cfg.keySource === 'yok' && !cfg.base_url) {
       toast('API anahtarı tanımlı değil', 'warn')
@@ -468,6 +548,7 @@ export function renderChat(root, navigate, params = {}) {
       const complete = last?.role === 'assistant' && !(Array.isArray(last.content) && last.content.some((b) => b.type === 'tool_use'))
       history = complete ? msgs : before
       if (!complete) turn.note = turn.note || 'Yanıt tamamlanamadı; bu soru sohbet geçmişine eklenmedi.'
+      else if (!before.length && !turn.note && turn.text.trim()) remember(text, turn.text, turn.sources)
       turn.usage = usage
     } catch (err) {
       history = before
@@ -499,6 +580,18 @@ export function renderChat(root, navigate, params = {}) {
     const t = e.target.closest('[data-act],[data-suggest]')
     if (!t) return
     if (t.dataset.suggest) send(t.dataset.suggest)
+    else if (t.dataset.act === 'refresh') {
+      if (busy) return
+      const q = t.dataset.q
+      // Kayıtlı cevap son mesajsa onu çıkarıp yerine güncel cevabı al
+      if (view.at(-1)?.cached && view.at(-2)?.text === q) {
+        view.splice(-2)
+        history.splice(-2)
+        persist()
+        renderAll()
+      }
+      send(q, { force: true })
+    }
     else if (t.dataset.act === 'new') {
       if (busy) return
       history = []
@@ -569,6 +662,14 @@ export function renderSettings(root) {
       </div>
       <p class="hint" id="ai-test-out" role="status"></p>
     </form>
+    <section class="settings__mem" id="ai-mem">
+      <h2 class="sec-title">Cevap hafızası</h2>
+      <p class="hint">Bu tarayıcıda ${fmtInt(localMemory().length)}, ekip hafızasında ${fmtInt((ctx.D.ogrenilen || []).length)} kayıtlı cevap. Tekrar sorulan sorular API'ye gitmeden ücretsiz cevaplanır.</p>
+      <div class="settings__actions">
+        <button type="button" class="btn btn--ghost" data-mem="export">Dışa aktar</button>
+        <button type="button" class="btn btn--ghost" data-mem="clear">Bu tarayıcıdakini temizle</button>
+      </div>
+    </section>
   </div>`
 
   $('#ai-form', root).addEventListener('submit', (e) => {
@@ -588,6 +689,20 @@ export function renderSettings(root) {
     store.set(SETTINGS_KEY, diff)
     toast('Asistan ayarları kaydedildi')
     renderSettings(root)
+  })
+  $('#ai-mem', root).addEventListener('click', (e) => {
+    const t = e.target.closest('[data-mem]')
+    if (!t) return
+    if (t.dataset.mem === 'export') {
+      const list = localMemory()
+      if (!list.length) return toast('Hafızada cevap yok')
+      const day = new Date().toISOString().slice(0, 10)
+      download(`ogrenilen-${day}.json`, JSON.stringify({ cevaplar: list }, null, 2), 'application/json')
+    } else if (t.dataset.mem === 'clear') {
+      store.del(MEMORY_KEY)
+      toast('Bu tarayıcıdaki cevap hafızası temizlendi')
+      renderSettings(root)
+    }
   })
   // Form her çizimde yenilendiği için dinleyici forma bağlanır (yinelenen dinleyici birikmez)
   $('#ai-form', root).addEventListener('click', async (e) => {

@@ -482,6 +482,8 @@ h3.rsec__title { cursor: default; }
 .settings__form { display: grid; gap: 14px; }
 .settings__form fieldset { border: 1px solid var(--line-2); border-radius: var(--r-m); background: var(--surface); padding: 16px; margin: 0; display: grid; gap: 14px; }
 .settings__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.settings__mem { margin-top: 8px; display: grid; gap: 10px; }
+.msg__cached { margin: 0; }
 
 /* ---------- bildirim */
 .toast { position: fixed; left: 50%; bottom: 22px; transform: translate(-50%, 16px); opacity: 0; pointer-events: none; background: var(--ink); color: var(--paper); padding: 9px 16px; border-radius: var(--r-s); font-weight: 600; font-size: 14px; z-index: 60; transition: opacity 160ms ease, transform 160ms ease; max-width: calc(100vw - 32px); }

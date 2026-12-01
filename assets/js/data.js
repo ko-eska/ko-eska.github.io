@@ -80,6 +80,7 @@ export function prepare(raw) {
     countryNames,
     l10n: raw.l10n || { moduller: [], tipler: [], notlar: {}, tr_plan: null },
     ai: raw.ai || {},
+    ogrenilen: Array.isArray(raw.ogrenilen) ? raw.ogrenilen : [],
     index: buildIndex(items),
   }
   return D
