@@ -1,6 +1,6 @@
 // ESKA Modül Rehberi — Kurulum sihirbazı: profil seçimi (sol) ve canlı kurulum reçetesi (sağ)
 import { $, $$, esc, fmtInt, copyText, download, encodeState, decodeState, toast, trCompare, focusKey, refocus } from './util.js'
-import { ctx, getProfile, setProfile, tn, sourceTag, levelTag } from './ui.js'
+import { ctx, getProfile, setProfile, tn, sourceTag } from './ui.js'
 import { recommend, needSets, HAZIR_PROFILLER, BOLUMLER, BOS_PROFIL } from './engine.js'
 
 export function renderWizard(root, navigate, params = {}) {
@@ -24,9 +24,8 @@ export function renderWizard(root, navigate, params = {}) {
   root.innerHTML = `
   <div class="wiz">
     <header class="page-head">
-      <h1 class="page-head__title">Kurulum sihirbazı</h1>
-      <p class="page-head__lead">Müşterinin ülkesini, faaliyetlerini ve sektörünü seçin. Sağdaki kurulum reçetesi her seçimde güncellenir ve her modülün neden listede olduğunu gösterir.</p>
-      <div class="presets" aria-label="Hazır profiller"><span class="presets__label">Hazır profil:</span>${HAZIR_PROFILLER.map((x, i) => `<button type="button" class="example" data-preset="${i}" title="${esc(x.aciklama)}">${esc(x.ad)}</button>`).join('')}</div>
+      <h1 class="page-head__title">Kurulum Sihirbazı</h1>
+      <div class="presets" aria-label="Hazır profiller"><span class="presets__label">Hazır profil</span>${HAZIR_PROFILLER.map((x, i) => `<button type="button" class="example" data-preset="${i}" title="${esc(x.aciklama)}">${esc(x.ad)}</button>`).join('')}</div>
     </header>
     <div class="wiz-layout">
       <form class="wiz-form" id="wiz-form" autocomplete="off">
@@ -43,16 +42,13 @@ export function renderWizard(root, navigate, params = {}) {
               </div>
             </div>
           </div>
-          <p class="hint" id="wiz-country-note"></p>
         </section>
         <section class="wstep">
           <h2 class="wstep__title"><span class="wstep__n">2</span>Faaliyetler</h2>
-          <p class="hint">Müşteri ne iş yapıyor? Birden fazla seçebilirsiniz.</p>
-          <div class="optgrid">${D.tx.faaliyetler.map((f) => `<label class="opt"><input type="checkbox" data-act="${esc(f.key)}"><span class="opt__body"><span class="opt__title">${esc(f.ad)}</span><span class="opt__desc">${esc(f.aciklama)}</span></span></label>`).join('')}</div>
+          <div class="optgrid">${D.tx.faaliyetler.map((f) => `<label class="opt" title="${esc(f.aciklama)}"><input type="checkbox" data-act="${esc(f.key)}"><span class="opt__title">${esc(f.ad)}</span></label>`).join('')}</div>
         </section>
         <section class="wstep">
           <h2 class="wstep__title"><span class="wstep__n">3</span>Sektör</h2>
-          <p class="hint">Sektöre özel modüller ve sektörün tipik ihtiyaçları eklenir.</p>
           ${D.tx.sektor_gruplari.map((g) => `<div class="chipgroup"><h3 class="chipgroup__title">${esc(g.ad)}</h3><div class="chips">${D.tx.sektorler.filter((s) => s.grup === g.key).map((s) => `<label class="chipcheck" title="${esc(s.ornekler)}"><input type="checkbox" data-sec="${esc(s.key)}"><span>${esc(s.ad)}</span></label>`).join('')}</div></div>`).join('')}
         </section>
         <section class="wstep" id="wiz-needs"></section>
@@ -70,7 +66,6 @@ export function renderWizard(root, navigate, params = {}) {
     for (const b of $$('[data-edition]', root)) b.setAttribute('aria-checked', String(b.dataset.edition === p.surum))
     for (const c of $$('[data-act]', form)) c.checked = p.faaliyetler.includes(c.dataset.act)
     for (const c of $$('[data-sec]', form)) c.checked = p.sektorler.includes(c.dataset.sec)
-    $('#wiz-country-note', root).textContent = D.tx.ulke_on_ayarlari?.[p.ulke]?.not || D.l10n.notlar?.[p.ulke] || ''
   }
 
   function renderNeeds() {
@@ -80,14 +75,13 @@ export function renderWizard(root, navigate, params = {}) {
     const implied = [...ns.implied.entries()]
     $('#wiz-needs', root).innerHTML = `
       <h2 class="wstep__title"><span class="wstep__n">4</span>İhtiyaçlar</h2>
-      <p class="hint">Profilden gelen tipik ihtiyaçlar aşağıda. Müşterinin özellikle istediklerini listeden işaretleyin; o ihtiyaca özel modüller de reçeteye eklenir.</p>
       <div class="implied">${implied.length ? implied.map(([k, src]) => {
         const removed = p.ihtiyacCikar.includes(k)
         const strong = p.ihtiyacEkle.includes(k)
         const ad = D.lbl(D.T.ihtiyac, k)
         return `<span class="ichip${removed ? ' is-off' : ''}${strong ? ' is-strong' : ''}" title="${esc(`Kaynak: ${src.map((s) => s.ad).join(', ')}`)}">${esc(ad)}<button type="button" data-need-toggle="${esc(k)}" aria-label="${esc(removed ? `${ad} ihtiyacını geri al` : `${ad} ihtiyacını çıkar`)}">${removed ? 'Geri al' : '×'}</button></span>`
-      }).join('') : '<span class="muted">Faaliyet veya sektör seçince tipik ihtiyaçlar burada görünür.</span>'}</div>
-      <input type="search" class="facet__filter" id="need-q" placeholder="İhtiyaç ara: döviz, lot, onay…" value="${esc(filterText)}">
+      }).join('') : ''}</div>
+      <input type="search" class="facet__filter" id="need-q" placeholder="İhtiyaç ara" value="${esc(filterText)}">
       ${D.tx.ihtiyac_gruplari.map((g) => {
         const list = D.tx.ihtiyaclar.filter((n) => n.grup === g.key)
         const sel = list.filter((n) => p.ihtiyacEkle.includes(n.key)).length
@@ -115,7 +109,6 @@ export function renderWizard(root, navigate, params = {}) {
     const others = D.apps.filter((a) => !shown.has(a.name) && !a.otomatik_gelen).sort((a, b) => trCompare(a.ad_tr, b.ad_tr))
     $('#wiz-apps', root).innerHTML = `
       <h2 class="wstep__title"><span class="wstep__n">5</span>Ek Odoo uygulamaları</h2>
-      <p class="hint">Faaliyet ve ihtiyaçlardan gelen uygulamalar reçetede seçili. Müşterinin ayrıca istediği uygulamaları buradan ekleyin.</p>
       <div class="chips">${others.map((a) => {
         const off = a.edition === 'enterprise' && isCE
         return `<label class="chipcheck${off ? ' is-disabled' : ''}" title="${esc(a.ne_ise_yarar)}"><input type="checkbox" data-app-add="${esc(a.name)}" ${p.appEkle.includes(a.name) ? 'checked' : ''} ${off ? 'disabled' : ''}><span>${esc(a.ad_tr)}${a.edition === 'enterprise' ? ' <small>EE</small>' : ''}</span></label>`
@@ -179,27 +172,27 @@ export function renderWizard(root, navigate, params = {}) {
           checked: x.checked,
           nameHtml: tn(x.m.name),
           title: x.m.ad_tr,
-          tags: `${sourceTag(x.m)}${levelTag(x.m.seviye)}${x.m.enterprise ? '<span class="tag tag--ee">Enterprise</span>' : ''}`,
+          tags: `${sourceTag(x.m)}${x.m.enterprise ? '<span class="tag tag--ee">Enterprise</span>' : ''}`,
           reasons: x.reasons,
           level: x.m.seviye,
           open: x.m.id,
         }),
       )
       const closed = b.key === 'degerlendir' || b.key === 'ozel'
-      return `<details class="rsec rsec--${b.key}" data-sec="${b.key}" ${isOpen(b.key, !closed) ? 'open' : ''}><summary class="rsec__title">${esc(b.ad)}<span class="rsec__n">${n}/${items.length}</span></summary><p class="rsec__desc">${esc(b.aciklama)}</p><ul class="rlist">${rows.join('')}</ul></details>`
+      return `<details class="rsec rsec--${b.key}" data-sec="${b.key}" ${isOpen(b.key, !closed) ? 'open' : ''}><summary class="rsec__title" title="${esc(b.aciklama)}">${esc(b.ad)}<span class="rsec__n">${n}/${items.length}</span></summary><ul class="rlist">${rows.join('')}</ul></details>`
     }).join('')
 
     const depHtml = r.bagimliliklar.length
-      ? `<details class="rsec rsec--dep" data-sec="dep" ${isOpen('dep', false) ? 'open' : ''}><summary class="rsec__title">Otomatik gelecek bağımlılıklar<span class="rsec__n">${r.bagimliliklar.length}</span></summary><p class="rsec__desc">Seçtiğiniz modüller bunları gerektirir; Odoo kurulumda kendiliğinden ekler.</p><ul class="deplist">${r.bagimliliklar.map((x) => `<li><button type="button" class="linklike linklike--tn" data-open="${esc(x.m.id)}">${tn(x.m.name)}</button> <span class="muted">${esc(x.m.ad_tr || '')}, gerektiren: ${esc([...x.for].join(', '))}</span></li>`).join('')}</ul></details>`
+      ? `<details class="rsec rsec--dep" data-sec="dep" ${isOpen('dep', false) ? 'open' : ''}><summary class="rsec__title">Otomatik gelecek bağımlılıklar<span class="rsec__n">${r.bagimliliklar.length}</span></summary><ul class="deplist">${r.bagimliliklar.map((x) => `<li><button type="button" class="linklike linklike--tn" data-open="${esc(x.m.id)}">${tn(x.m.name)}</button> <span class="muted">${esc(x.m.ad_tr || '')}, gerektiren: ${esc([...x.for].join(', '))}</span></li>`).join('')}</ul></details>`
       : ''
     const coreHtml = r.coreEk.length ? `<p class="rnote">Seçilen modüller şu Odoo modüllerini de kuracak: ${r.coreEk.map((c) => `${tn(c.name)}${c.ee ? ' (Enterprise)' : ''}`).join(', ')}</p>` : ''
     const warnHtml = r.uyarilar.length
       ? `<section class="rsec rsec--warn"><h3 class="rsec__title">Uyarılar<span class="rsec__n">${r.uyarilar.length}</span></h3><ul class="warnlist">${r.uyarilar.map((u) => `<li><strong>${esc(u.baslik)}.</strong> ${esc(u.mesaj)}</li>`).join('')}</ul></section>`
       : ''
     const skipHtml = r.atlananlar.length
-      ? `<details class="rsec rsec--skip" data-sec="skip" ${isOpen('skip', false) ? 'open' : ''}><summary class="rsec__title">Listelenmeyenler<span class="rsec__n">${r.atlananlar.length}</span></summary><p class="rsec__desc">Profile uyan ama ilgili uygulama seçilmediği veya sürüm uygun olmadığı için önerilmeyen modüller.</p><ul class="deplist">${r.atlananlar.map((x) => `<li><button type="button" class="linklike linklike--tn" data-open="${esc(x.m.id)}">${tn(x.m.name)}</button> <span class="muted">${esc(x.neden)}</span></li>`).join('')}</ul></details>`
+      ? `<details class="rsec rsec--skip" data-sec="skip" ${isOpen('skip', false) ? 'open' : ''}><summary class="rsec__title">Listelenmeyenler<span class="rsec__n">${r.atlananlar.length}</span></summary><ul class="deplist">${r.atlananlar.map((x) => `<li><button type="button" class="linklike linklike--tn" data-open="${esc(x.m.id)}">${tn(x.m.name)}</button> <span class="muted">${esc(x.neden)}</span></li>`).join('')}</ul></details>`
       : ''
-    const trPlan = p.ulke === 'tr' && D.l10n.tr_plan ? '<p class="rnote">Türkiye için adım adım yerelleştirme planı: <a href="#/yerellestirme/tr">Yerelleştirme sayfası</a>.</p>' : ''
+    const trPlan = p.ulke === 'tr' && D.l10n.tr_plan ? '<p class="rnote"><a href="#/yerellestirme/tr">Türkiye kurulum planı</a></p>' : ''
 
     $('#recipe', root).innerHTML = `
       <div class="sheet">
@@ -213,12 +206,12 @@ export function renderWizard(root, navigate, params = {}) {
             <div><dt>Bağımlılık</dt><dd>${fmtInt(r.sayilar.bagimlilik)}</dd></div>
           </dl>
           <div class="sheet__actions">
-            <button type="button" class="btn btn--primary" data-export="cmd">Kurulum komutunu kopyala</button>
-            <button type="button" class="btn btn--ghost" data-export="names">Teknik adları kopyala</button>
-            <button type="button" class="btn btn--ghost" data-export="csv">Excel (CSV) indir</button>
-            <button type="button" class="btn btn--ghost" data-export="print">Yazdır / PDF</button>
-            <button type="button" class="btn btn--ghost" data-export="share">Bağlantıyı paylaş</button>
-            <button type="button" class="linklike" data-export="reset">Sıfırla</button>
+            <button type="button" class="btn btn--primary" data-export="cmd" title="odoo-bin kurulum komutunu kopyala">Komutu kopyala</button>
+            <button type="button" class="iconbtn" data-export="names" title="Teknik adları virgülle kopyala">Teknik adlar</button>
+            <button type="button" class="iconbtn" data-export="csv" title="Excel için CSV indir">CSV</button>
+            <button type="button" class="iconbtn" data-export="print" title="Yazdır veya PDF kaydet">PDF</button>
+            <button type="button" class="iconbtn" data-export="share" title="Paylaşım bağlantısını kopyala">Paylaş</button>
+            <button type="button" class="linklike sheet__reset" data-export="reset">Sıfırla</button>
           </div>
         </header>
         ${warnHtml}

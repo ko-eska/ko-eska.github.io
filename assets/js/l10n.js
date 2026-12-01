@@ -24,7 +24,6 @@ export function renderL10n(root, navigate, params = {}) {
   <div class="l10n">
     <header class="page-head">
       <h1 class="page-head__title">Yerelleştirme</h1>
-      <p class="page-head__lead">Ülkeye göre kurulması gereken Odoo yerelleştirme modülleri ve depolarımızdaki ülkeye özel modüller.</p>
     </header>
     <div class="l10n__layout">
       <nav class="l10n__nav" aria-label="Ülkeler">
@@ -51,14 +50,13 @@ export function renderL10n(root, navigate, params = {}) {
 
   const planHtml = plan?.adimlar?.length
     ? `<section class="l10n__plan">
-        <h2 class="sec-title">Yeni kurulum planı</h2>
-        <p class="hint">Sırasıyla uygulanacak adımlar. “Koşullu” modüller yanındaki koşul sağlanıyorsa kurulur.</p>
+        <h2 class="sec-title">Kurulum planı</h2>
         <ol class="plan">${plan.adimlar
           .slice()
           .sort((a, b) => a.sira - b.sira)
           .map((s) => `<li class="plan__step">
             <h3 class="plan__title">${esc(s.baslik)}</h3>
-            ${s.aciklama ? `<p class="plan__desc">${esc(s.aciklama)}</p>` : ''}
+            ${s.aciklama ? `<details class="plan__more"><summary>Ayrıntı</summary><p class="plan__desc">${esc(s.aciklama)}</p></details>` : ''}
             <ul class="plan__mods">${(s.moduller || []).map((m) => `<li class="pmod pmod--${esc(m.zorunluluk)}">
               <span class="pmod__name">${m.kaynak === 'eska' || m.kaynak === 'external' ? nameRef(m.technical_name, m.kaynak) : tn(m.technical_name)}</span>
               <span class="tag tag--${esc(m.zorunluluk)}">${esc(ZORUNLULUK[m.zorunluluk] || m.zorunluluk)}</span>
@@ -75,20 +73,20 @@ export function renderL10n(root, navigate, params = {}) {
   main.innerHTML = `
     <h2 class="l10n__country">${esc(ad)}</h2>
     ${note ? `<p class="l10n__note">${esc(note)}</p>` : ''}
-    <p class="l10n__actions"><a class="btn btn--primary" href="#/sihirbaz" data-wiz-country="${esc(cc)}">Bu ülke için kurulum sihirbazını aç</a></p>
+    <p class="l10n__actions"><a class="btn btn--primary" href="#/sihirbaz" data-wiz-country="${esc(cc)}">Kurulum Sihirbazında aç</a></p>
     ${planHtml}
     <section>
-      <h2 class="sec-title">Depolarımızdaki ${esc(ad)} modülleri <span class="sec-title__n">${fmtInt(repoMods.length)}</span></h2>
-      ${repoMods.length ? `<div class="cards">${repoMods.map((m) => moduleCard(m)).join('')}</div>` : '<p class="muted">Depolarımızda bu ülkeye özel modül yok; Odoo standart yerelleştirmesi kullanılır.</p>'}
+      <h2 class="sec-title">ESKA ve External modülleri <span class="sec-title__n">${fmtInt(repoMods.length)}</span></h2>
+      ${repoMods.length ? `<div class="cards">${repoMods.map((m) => moduleCard(m)).join('')}</div>` : '<p class="muted">Bu ülkeye özel modül yok.</p>'}
     </section>
     <section>
-      <h2 class="sec-title">Odoo standart yerelleştirme modülleri <span class="sec-title__n">${fmtInt(odooMods.length)}</span></h2>
+      <h2 class="sec-title">Odoo standart modülleri <span class="sec-title__n">${fmtInt(odooMods.length)}</span></h2>
       ${odooMods.length ? `<div class="tablewrap"><table class="mtable"><thead><tr><th scope="col">Modül</th><th scope="col">Sürüm</th><th scope="col">Ne içerir</th><th scope="col">Kurulum</th></tr></thead><tbody>${odooMods.map((m) => `<tr>
         <td class="cell-name">${tn(m.name)}<div class="cell-sub">${esc(m.ad || '')}</div></td>
         <td>${m.edition === 'enterprise' ? '<span class="tag tag--ee">Enterprise</span>' : '<span class="tag">Community</span>'}</td>
         <td class="cell-what">${esc(typeOf(m.name) || m.ozet || '')}</td>
         <td>${m.auto ? 'Bağımlılıkları kuruluysa kendiliğinden gelir' : m.name === `l10n_${cc}` ? 'Muhasebe kullanılıyorsa kurulur' : 'İhtiyaca göre'}</td>
-      </tr>`).join('')}</tbody></table></div>` : '<p class="muted">Odoo’da bu ülke için ayrı yerelleştirme modülü yok.</p>'}
+      </tr>`).join('')}</tbody></table></div>` : '<p class="muted">Bu ülke için modül yok.</p>'}
     </section>`
 
   $('#cc-q', root).addEventListener('input', (e) => {

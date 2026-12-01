@@ -21,23 +21,7 @@ const DEFAULT = {
 }
 const PAGE = 60
 
-const KAYNAK_NOTU = {
-  hepsi: 'Üç kaynağın tamamı. Kartın sağ üstündeki etiket modülün nereden geldiğini gösterir.',
-  eska: 'ESKA’nın kendi geliştirdiği modüller (eska_addons deposu). Destek, hata düzeltme ve güncellemeden ESKA sorumludur.',
-  external: 'OCA (Odoo Community Association) ve diğer geliştiricilerin modülleri (external_addons deposu). ESKA tarafından seçilip pakete alınmıştır; kaynak kodu topluluğa aittir.',
-  odoo: 'Odoo’nun kendi uygulamaları (Community ve Enterprise). Yeni kurulumda önce bunlar seçilir, depolarımızdaki modüller bunların üzerine kurulur.',
-}
-
-const ORNEKLER = [
-  'teklif satırında ürün görseli',
-  'dövizli fatura ve kur farkı',
-  'e-irsaliye',
-  'satın alma onay akışı',
-  'lot ve son kullanma tarihi',
-  'yıllık izin hakedişi',
-  'kargo entegrasyonu',
-  'çoklu iskonto',
-]
+const KAYNAKLAR = new Set(['hepsi', 'eska', 'external', 'odoo'])
 
 const FACETS = [
   { key: 'seviye', title: 'Kurulum seviyesi', open: true },
@@ -52,7 +36,7 @@ export function renderCatalog(root, navigate, params = {}) {
   const D = ctx.D
   const st = { ...DEFAULT, ...store.get(STATE_KEY, {}, 'session') }
   if (params.q != null) st.q = params.q
-  if (params.kaynak && KAYNAK_NOTU[params.kaynak]) st.kaynak = params.kaynak
+  if (KAYNAKLAR.has(params.kaynak)) st.kaynak = params.kaynak
   if (params.alan) st.alan = [params.alan]
   let shown = PAGE
 
@@ -65,14 +49,12 @@ export function renderCatalog(root, navigate, params = {}) {
 
   root.innerHTML = `
   <section class="cat-hero">
-    <h1 class="cat-hero__title">Hangi modül, kime, neden?</h1>
-    <p class="cat-hero__lead">ESKA’nın geliştirdiği ve dış kaynaklı (OCA ve diğer geliştiriciler) Odoo 18 modülleri: ne işe yaradıkları, hangi firmaya ve neden kuruldukları.</p>
+    <h1 class="sr-only">Modül kataloğu</h1>
     <form class="searchbar" role="search" id="cat-form">
       <label class="sr-only" for="cat-q">Katalogda ara</label>
-      <input id="cat-q" class="searchbar__input" type="search" value="${esc(st.q)}" placeholder="Müşterinin isteğini yazın, ör. teklif satırlarında ürün görseli" autocomplete="off" spellcheck="false">
+      <input id="cat-q" class="searchbar__input" type="search" value="${esc(st.q)}" placeholder="Modül veya ihtiyaç ara" autocomplete="off" spellcheck="false">
       <button type="button" class="btn btn--ghost searchbar__ask" data-act="ask">Asistana sor</button>
     </form>
-    <div class="examples" aria-label="Örnek aramalar">${ORNEKLER.map((x) => `<button type="button" class="example" data-example="${esc(x)}">${esc(x)}</button>`).join('')}</div>
   </section>
 
   <div class="srcbar" role="tablist" aria-label="Modül kaynağı">
@@ -85,7 +67,6 @@ export function renderCatalog(root, navigate, params = {}) {
       .map(([k, label]) => `<button type="button" role="tab" class="srctab srctab--${k}" data-src="${k}" aria-selected="${st.kaynak === k}">${label}<span class="srctab__count">${fmtInt(counts[k])}</span></button>`)
       .join('')}
   </div>
-  <p class="srcnote" id="srcnote"></p>
 
   <div class="cat-layout">
     <aside class="filters" id="filters" aria-label="Filtreler">
@@ -97,9 +78,9 @@ export function renderCatalog(root, navigate, params = {}) {
       <div id="facets"></div>
       <fieldset class="opts">
         <legend class="sr-only">Seçenekler</legend>
-        <label class="check"><input type="checkbox" data-opt="gizliTeknik" ${st.gizliTeknik ? 'checked' : ''}> Teknik ve geçici modülleri gizle</label>
-        <label class="check"><input type="checkbox" data-opt="eeGizle" ${st.eeGizle ? 'checked' : ''}> Enterprise gerektirenleri gizle</label>
-        <label class="check"><input type="checkbox" data-opt="genelSektor" ${st.genelSektor ? 'checked' : ''}> Sektör filtresinde tüm sektörlere uygun olanları da göster</label>
+        <label class="check"><input type="checkbox" data-opt="gizliTeknik" ${st.gizliTeknik ? 'checked' : ''}> Teknik modülleri gizle</label>
+        <label class="check"><input type="checkbox" data-opt="eeGizle" ${st.eeGizle ? 'checked' : ''}> Enterprise gerekenleri gizle</label>
+        <label class="check"><input type="checkbox" data-opt="genelSektor" ${st.genelSektor ? 'checked' : ''}> Genel modülleri de göster</label>
       </fieldset>
     </aside>
 
@@ -122,7 +103,6 @@ export function renderCatalog(root, navigate, params = {}) {
         </div>
       </div>
       <div id="active-filters" class="activef"></div>
-      <div id="areas"></div>
       <div id="res-list"></div>
       <div class="results__more"><button type="button" class="btn btn--ghost" id="res-more" hidden>Daha fazla göster</button></div>
     </section>
@@ -228,42 +208,26 @@ export function renderCatalog(root, navigate, params = {}) {
     $('#active-filters', root).innerHTML = chips.join('')
   }
 
-  function renderAreas(list) {
-    const host = $('#areas', root)
-    const noFilter = !st.q && FACETS.every((f) => !st[f.key].length)
-    if (!noFilter || st.kaynak === 'odoo') {
-      host.innerHTML = ''
-      return
-    }
-    const byArea = new Map()
-    for (const it of list) byArea.set(it.alan, (byArea.get(it.alan) || 0) + 1)
-    const areas = [...byArea.entries()].filter(([a]) => a).sort((a, b) => b[1] - a[1])
-    host.innerHTML = `<div class="areas"><h2 class="areas__title">Alana göre göz atın</h2><p class="areas__lead">Bir alan seçin; modüller önce “Temel”, sonra “Önerilen” sırasıyla listelenir. Örneğin muhasebe kullanan bir müşteri için “Muhasebe”yi seçin.</p>
-      <div class="areas__grid">${areas.map(([a, n]) => `<button type="button" class="area" data-area="${esc(a)}"><span class="area__name">${esc(a)}</span><span class="area__n">${n}</span></button>`).join('')}</div></div>`
-  }
-
   function compute() {
     const pool = D.items.filter((it) => matches(it))
     if (st.q.trim()) {
       const res = search(D.index, st.q, { limit: 400, filter: (d) => matches(d) })
-      if (st.sirala === 'ilgili') return { list: res.map((r) => r.d), pool, searched: true }
-      return { list: sortItems(res.map((r) => r.d), st.sirala), pool, searched: true }
+      if (st.sirala === 'ilgili') return { list: res.map((r) => r.d), searched: true }
+      return { list: sortItems(res.map((r) => r.d), st.sirala), searched: true }
     }
-    return { list: sortItems(pool, st.sirala === 'ilgili' ? 'seviye' : st.sirala), pool, searched: false }
+    return { list: sortItems(pool, st.sirala === 'ilgili' ? 'seviye' : st.sirala), searched: false }
   }
 
   function renderResults() {
-    const { list, pool, searched } = compute()
-    $('#srcnote', root).textContent = KAYNAK_NOTU[st.kaynak]
+    const { list, searched } = compute()
     for (const b of $$('[data-src]', root)) b.setAttribute('aria-selected', String(b.dataset.src === st.kaynak))
     for (const b of $$('[data-view]', root)) b.setAttribute('aria-pressed', String(b.dataset.view === st.gorunum))
     const total = list.length
     $('#res-count', root).textContent = searched ? `“${st.q}” için ${fmtInt(total)} sonuç` : `${fmtInt(total)} modül`
-    renderAreas(pool)
     activeFilters()
     const host = $('#res-list', root)
     if (!total) {
-      host.innerHTML = `<div class="empty"><h2>Bu aramaya uyan modül bulunamadı.</h2><p>Kelimeleri sadeleştirin veya filtreleri temizleyin. İhtiyacı cümleyle anlatmak için asistanı deneyin: depolarımızda yoksa internetten araştırıp bunu açıkça belirtir.</p><button type="button" class="btn btn--primary" data-act="ask">Asistana sor</button></div>`
+      host.innerHTML = `<div class="empty"><h2>Sonuç yok</h2><p>Farklı kelimeler deneyin, filtreleri temizleyin veya asistana sorun.</p><button type="button" class="btn btn--primary" data-act="ask">Asistana sor</button></div>`
       $('#res-more', root).hidden = true
       return
     }
@@ -324,7 +288,7 @@ export function renderCatalog(root, navigate, params = {}) {
     if (e.target.id === 'need-filter') applyNeedFilter(e.target.value)
   })
   root.addEventListener('click', (e) => {
-    const t = e.target.closest('[data-src],[data-view],[data-area],[data-example],[data-remove],[data-act]')
+    const t = e.target.closest('[data-src],[data-view],[data-remove],[data-act]')
     if (!t) return
     if (t.dataset.src) {
       st.kaynak = t.dataset.src
@@ -334,16 +298,6 @@ export function renderCatalog(root, navigate, params = {}) {
       st.gorunum = t.dataset.view
       save()
       renderResults()
-    } else if (t.dataset.area) {
-      st.alan = [t.dataset.area]
-      if (st.sirala === 'ilgili') st.sirala = 'seviye'
-      $('#res-sort', root).value = st.sirala
-      update()
-      $('#res-count', root).scrollIntoView({ behavior: 'smooth', block: 'start' })
-    } else if (t.dataset.example) {
-      st.q = t.dataset.example
-      $q.value = st.q
-      update()
     } else if (t.dataset.remove) {
       st[t.dataset.remove] = st[t.dataset.remove].filter((v) => v !== t.dataset.value)
       update()

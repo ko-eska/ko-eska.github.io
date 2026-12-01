@@ -14,7 +14,7 @@ let bundle = null
 const PAGES = {
   katalog: 'Katalog',
   modul: 'Katalog',
-  sihirbaz: 'Kurulum sihirbazı',
+  sihirbaz: 'Kurulum Sihirbazı',
   yerellestirme: 'Yerelleştirme',
   asistan: 'Asistan',
   ayarlar: 'Asistan ayarları',
@@ -35,9 +35,8 @@ function showLogin() {
   app.innerHTML = `
   <main class="login">
     <div class="login__card">
-      <p class="login__brand">ESKA</p>
+      <img class="login__brand" src="assets/img/eska-logo.png" alt="ESKA Business Solutions" width="322" height="121">
       <h1 class="login__title">Modül Rehberi</h1>
-      <p class="login__lead">Danışman ve destek ekibi için Odoo 18 modül kataloğu, kurulum sihirbazı ve asistan.</p>
       <form id="login-form" novalidate>
         <label class="field"><span class="field__label">E-posta</span><input type="email" id="login-email" autocomplete="username" required></label>
         <label class="field"><span class="field__label">Şifre</span><input type="password" id="login-pass" autocomplete="current-password" required></label>
@@ -82,10 +81,10 @@ function shell() {
   app.innerHTML = `
   <a class="skip" href="#main">İçeriğe geç</a>
   <header class="topbar">
-    <a class="brand" href="#/katalog"><span class="brand__mark">ESKA</span><span class="brand__name">Modül Rehberi</span></a>
+    <a class="brand" href="#/katalog"><img class="brand__logo" src="assets/img/eska-logo.png" alt="ESKA" width="322" height="121"><span class="brand__name">Modül Rehberi</span></a>
     <nav class="nav" aria-label="Ana menü">
       <a href="#/katalog" data-nav="katalog">Katalog</a>
-      <a href="#/sihirbaz" data-nav="sihirbaz">Kurulum sihirbazı<span class="nav__badge" id="nav-count" hidden></span></a>
+      <a href="#/sihirbaz" data-nav="sihirbaz">Kurulum Sihirbazı<span class="nav__badge" id="nav-count" hidden></span></a>
       <a href="#/yerellestirme" data-nav="yerellestirme">Yerelleştirme</a>
       <a href="#/asistan" data-nav="asistan">Asistan</a>
     </nav>
@@ -96,7 +95,7 @@ function shell() {
     </div>
   </header>
   <main id="main" class="main" tabindex="-1"></main>
-  <footer class="foot">Katalog ${esc(date)} tarihinde ${fmtInt(D.modules.length)} modülden derlendi. Odoo 18.</footer>
+  <footer class="foot">Odoo 18 · ${fmtInt(D.modules.length)} modül · ${esc(date)}</footer>
   <div id="drawer" class="drawer" hidden></div>`
   $('#logout')?.addEventListener('click', () => {
     logout()

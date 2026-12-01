@@ -76,25 +76,17 @@ export function nameRef(name, preferRepo) {
 
 // ---------------------------------------------------------------- kart ve satır
 export function moduleCard(item, opts = {}) {
-  const D = ctx.D
-  const sectors = (item.sektorler || []).slice(0, 3).map((k) => D.lbl(D.T.sektor, k))
-  const more = (item.sektorler || []).length > 3 ? ` +${item.sektorler.length - 3}` : ''
   const inList = item.kind === 'module' && isInList(item.id)
   return `<article class="mcard" data-level="${esc(item.seviye)}" data-kind="${esc(item.kind)}">
     <header class="mcard__head">
-      <button type="button" class="mcard__name" data-open="${esc(item.id)}">${tn(item.name)}</button>
+      <h3 class="mcard__title"><button type="button" data-open="${esc(item.id)}">${esc(item.ad_tr || item.manifest_ad || item.name)}</button></h3>
       <span class="mcard__src">${sourceTag(item)}</span>
     </header>
-    <h3 class="mcard__title"><button type="button" data-open="${esc(item.id)}">${esc(item.ad_tr || item.manifest_ad || item.name)}</button></h3>
+    <button type="button" class="mcard__name" data-open="${esc(item.id)}" tabindex="-1">${tn(item.name)}</button>
     <p class="mcard__what">${esc(item.ne_ise_yarar || item.ozet || '')}</p>
-    ${item.kime_neden ? `<p class="mcard__who"><span class="mcard__who-label">Kime:</span> ${esc(item.kime_neden)}</p>` : ''}
     ${opts.reasons?.length ? `<ul class="reasons">${opts.reasons.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>` : ''}
     <footer class="mcard__foot">
-      ${levelTag(item.seviye)}
-      <span class="tag tag--area">${esc(item.alan || '')}</span>
-      ${eeTag(item)}${countryTags(item)}
-      ${sectors.length ? `<span class="mcard__sectors" title="Önerilen sektörler">${esc(sectors.join(', '))}${more}</span>` : ''}
-      ${item.uyari ? `<span class="mcard__warn" title="${esc(item.uyari)}">Uyarı var</span>` : ''}
+      ${levelTag(item.seviye)}${eeTag(item)}
       ${item.kind === 'module' ? `<button type="button" class="iconbtn${inList ? ' is-on' : ''}" data-toggle-list="${esc(item.id)}" aria-pressed="${inList}" title="${inList ? 'Kurulum listesinden çıkar' : 'Kurulum listesine ekle'}">${inList ? 'Listede' : 'Listeye ekle'}</button>` : ''}
     </footer>
   </article>`
@@ -159,6 +151,11 @@ function section(title, body) {
   return `<section class="dsec"><h3 class="dsec__title">${esc(title)}</h3>${body}</section>`
 }
 
+function fold(title, body) {
+  if (!body) return ''
+  return `<details class="dsec dsec--fold"><summary class="dsec__title">${esc(title)}</summary>${body}</details>`
+}
+
 function chipsFor(map, keys) {
   const list = labelList(map, keys)
   if (!list.length) return ''
@@ -207,13 +204,13 @@ function moduleDetail(m) {
       <button type="button" class="drawer__close" data-close-drawer aria-label="Paneli kapat">Kapat</button>
     </div>
     <header class="dhead" data-level="${esc(m.seviye)}">
-      <div class="dhead__tn">${tn(m.name)}<button type="button" class="iconbtn" data-copy="${esc(m.name)}" title="Teknik adı kopyala">Kopyala</button></div>
+      <div class="dhead__tn">${tn(m.name)}<button type="button" class="iconbtn" data-copy="${esc(m.name)}" title="Teknik adı kopyala" aria-label="Teknik adı kopyala">Kopyala</button></div>
       <h2 id="drawer-title" class="dhead__title">${esc(m.ad_tr || m.manifest_ad || m.name)}</h2>
       <div class="dhead__tags">${sourceTag(m)}${levelTag(m.seviye)}<span class="tag tag--area">${esc(m.alan || '')}</span>${eeTag(m)}${countryTags(m)}</div>
       <div class="dhead__actions">
         <button type="button" class="btn ${inList ? 'btn--ghost' : 'btn--primary'}" data-toggle-list="${esc(m.id)}">${inList ? 'Kurulum listesinden çıkar' : 'Kurulum listesine ekle'}</button>
         <button type="button" class="btn btn--ghost" data-ask="${esc(`${m.name} modülü ne işe yarar, kime ve neden kurulmalı? Benzer veya alternatif modüller var mı?`)}">Asistana sor</button>
-        <button type="button" class="btn btn--ghost" data-copy-link="${esc(`#/modul/${m.repo}/${m.name}`)}">Bağlantıyı kopyala</button>
+        <button type="button" class="btn btn--ghost" data-copy-link="${esc(`#/modul/${m.repo}/${m.name}`)}">Bağlantı</button>
       </div>
     </header>
     <div class="drawer__body">
@@ -225,11 +222,11 @@ function moduleDetail(m) {
       ${m.seviye === 'temel' && m.temel_kosul ? section('Ne zaman temel?', `<p>${esc(m.temel_kosul)}</p>`) : ''}
       ${section('Etiketler', tags)}
       ${section('Bağımlılıklar', deps ? `<ul class="reflist">${deps}</ul>` : '<p class="muted">Yalnızca Odoo çekirdeğine bağlı.</p>')}
-      ${section('Bu modüle bağlı olanlar', users ? `<ul class="reflist">${users}</ul>` : '')}
+      ${fold('Bu modüle bağlı olanlar', users ? `<ul class="reflist">${users}</ul>` : '')}
       ${section('Çakışan veya alternatif', m.cakisanlar?.length ? `<ul class="reflist">${refs(m.cakisanlar)}</ul>` : '')}
       ${section('Birlikte düşünülebilir', m.ilgili?.length ? `<ul class="reflist">${refs(m.ilgili)}</ul>` : '')}
-      ${section('Teknik bilgiler', `<dl class="facts">${facts}</dl>`)}
-      ${m.aciklama_en ? `<details class="dsec"><summary class="dsec__title">Orijinal açıklama (İngilizce)</summary><p class="pre">${esc(m.aciklama_en)}</p></details>` : ''}
+      ${fold('Teknik bilgiler', `<dl class="facts">${facts}</dl>`)}
+      ${fold('Orijinal açıklama (İngilizce)', m.aciklama_en ? `<p class="pre">${esc(m.aciklama_en)}</p>` : '')}
     </div>
   </div>`
 }
@@ -258,7 +255,7 @@ function appDetail(a) {
       ${a.notlar ? `<section class="dsec dsec--warn"><h3 class="dsec__title">Not</h3><p>${esc(a.notlar)}</p></section>` : ''}
       ${section('Community alternatifi (depolarımızda)', alts ? `<ul class="reflist">${alts}</ul>` : '')}
       ${section('Etiketler', tags)}
-      ${section('Teknik bilgiler', `<dl class="facts"><div><dt>Sürüm türü</dt><dd>${a.edition === 'enterprise' ? 'Odoo Enterprise' : 'Odoo Community'}</dd></div>${a.manifest_ad ? `<div><dt>Modül adı (manifest)</dt><dd>${esc(a.manifest_ad)}</dd></div>` : ''}${a.ozet ? `<div><dt>Özet</dt><dd>${esc(a.ozet)}</dd></div>` : ''}</dl>`)}
+      ${fold('Teknik bilgiler', `<dl class="facts"><div><dt>Sürüm türü</dt><dd>${a.edition === 'enterprise' ? 'Odoo Enterprise' : 'Odoo Community'}</dd></div>${a.manifest_ad ? `<div><dt>Modül adı (manifest)</dt><dd>${esc(a.manifest_ad)}</dd></div>` : ''}${a.ozet ? `<div><dt>Özet</dt><dd>${esc(a.ozet)}</dd></div>` : ''}</dl>`)}
     </div>
   </div>`
 }

@@ -11,10 +11,10 @@ import { recommendSummary } from './engine.js'
 
 const SETTINGS_KEY = 'eska-rehber:ai-ayar'
 const MODELS = [
+  ['claude-sonnet-5-5', 'Claude Sonnet 5.5 (önerilen, ekonomik)'],
   ['claude-opus-5-5', 'Claude Opus 5.5'],
-  ['claude-sonnet-5-5', 'Claude Sonnet 5.5'],
-  ['claude-haiku-5-5', 'Claude Haiku 5.5'],
-  ['claude-fable-5-2', 'Claude Fable 5.2'],
+  ['claude-opus-5', 'Claude Opus 5'],
+  ['claude-haiku-5-5', 'Claude Haiku 5.5 (en ucuz)'],
 ]
 const EFFORTS = [
   ['low', 'Düşük'],
@@ -25,12 +25,13 @@ const EFFORTS = [
 ]
 // $ / milyon token: giriş, çıkış, önbellek okuma (yaklaşık maliyet gösterimi için)
 const PRICES = {
-  'claude-opus-5-5': [4, 20, 0.2],
   'claude-sonnet-5-5': [2, 10, 0.1],
+  'claude-opus-5-5': [4, 20, 0.2],
+  'claude-opus-5': [5, 25, 0.5],
   'claude-haiku-5-5': [0.1, 0.5, 0.01],
   'claude-fable-5-2': [8, 40, 0.2],
 }
-const DEFAULTS = { model: 'claude-opus-5-5', effort: 'medium', max_tokens: 16000, web_search: true, web_search_max: 5, base_url: '', api_key: '', fallbacks: true }
+const DEFAULTS = { model: 'claude-sonnet-5-5', effort: 'medium', max_tokens: 16000, web_search: true, web_search_max: 5, base_url: '', api_key: '', fallbacks: true }
 
 export function aiConfig() {
   const base = { ...DEFAULTS, ...(ctx.D.ai || {}) }
@@ -240,10 +241,7 @@ export function renderChat(root, navigate, params = {}) {
   root.innerHTML = `
   <div class="chat">
     <header class="page-head chat__head">
-      <div>
-        <h1 class="page-head__title">Asistan</h1>
-        <p class="page-head__lead">Müşterinin isteğini kendi kelimeleriyle yazın. Asistan önce ESKA ve External depolarımızda arar; bulamazsa internette araştırır ve bunu açıkça belirtir.</p>
-      </div>
+      <h1 class="page-head__title">Asistan</h1>
       <div class="chat__tools">
         <span class="chat__model" id="chat-model"></span>
         <button type="button" class="btn btn--ghost" data-act="new">Yeni sohbet</button>
@@ -254,7 +252,6 @@ export function renderChat(root, navigate, params = {}) {
       <label class="sr-only" for="chat-input">Mesajınız</label>
       <textarea id="chat-input" rows="2" placeholder="ör. Müşteri teklif satırlarında ürün görselini görmek istiyor" autocomplete="off"></textarea>
       <div class="composer__bar">
-        <span class="composer__hint">Enter gönderir, Shift+Enter yeni satır.</span>
         <button type="button" class="btn btn--ghost" data-act="stop" hidden>Durdur</button>
         <button type="submit" class="btn btn--primary" id="send">Gönder</button>
       </div>
@@ -264,7 +261,7 @@ export function renderChat(root, navigate, params = {}) {
   const log = $('#chat-log', root)
   const input = $('#chat-input', root)
   const cfg0 = aiConfig()
-  $('#chat-model', root).textContent = `${MODELS.find((m) => m[0] === cfg0.model)?.[1] || cfg0.model}, düşünme: ${EFFORTS.find((e) => e[0] === cfg0.effort)?.[1] || cfg0.effort}`
+  $('#chat-model', root).textContent = `${(MODELS.find((m) => m[0] === cfg0.model)?.[1] || cfg0.model).replace(/ \(.*\)$/, '')}, düşünme: ${EFFORTS.find((e) => e[0] === cfg0.effort)?.[1] || cfg0.effort}`
 
   function persist() {
     if (store.set(chatKey(), { history, view })) return
@@ -300,7 +297,7 @@ export function renderChat(root, navigate, params = {}) {
   }
 
   function costOf(u, model) {
-    const [pi, po, pc] = PRICES[model] || PRICES['claude-opus-5-5']
+    const [pi, po, pc] = PRICES[model] || PRICES['claude-sonnet-5-5']
     const cw = (u.cache_creation_input_tokens || 0) * pi * 1.25
     return ((u.input_tokens || 0) * pi + (u.output_tokens || 0) * po + (u.cache_read_input_tokens || 0) * pc + cw) / 1e6
   }
@@ -327,7 +324,7 @@ export function renderChat(root, navigate, params = {}) {
 
   async function renderAll() {
     if (!view.length) {
-      log.innerHTML = `<div class="chat__empty"><h2>Örnek sorular</h2><div class="suggest">${SUGGESTIONS.map((s) => `<button type="button" class="example" data-suggest="${esc(s)}">${esc(s)}</button>`).join('')}</div>${aiConfig().keySource === 'yok' ? `<p class="msg__note">Asistan için API anahtarı tanımlı değil. ${canEdit() ? '<a href="#/ayarlar">Ayarlar</a> sayfasından ekleyin.' : 'Yöneticinize başvurun.'}</p>` : ''}</div>`
+      log.innerHTML = `<div class="chat__empty"><h2 class="sr-only">Örnek sorular</h2><div class="suggest">${SUGGESTIONS.map((s) => `<button type="button" class="example" data-suggest="${esc(s)}">${esc(s)}</button>`).join('')}</div>${aiConfig().keySource === 'yok' ? `<p class="msg__note">Asistan için API anahtarı tanımlı değil. ${canEdit() ? '<a href="#/ayarlar">Ayarlar</a> sayfasından ekleyin.' : 'Yöneticinize başvurun.'}</p>` : ''}</div>`
       return
     }
     log.innerHTML = ''
@@ -532,14 +529,14 @@ export function renderSettings(root) {
   <div class="settings">
     <header class="page-head">
       <h1 class="page-head__title">Asistan ayarları</h1>
-      <p class="page-head__lead">Claude bağlantısı. Buradaki değişiklikler yalnızca bu tarayıcıda saklanır. Herkes için değiştirmek (örneğin şirket hesabına geçmek) için <code>config/site.config.json</code> dosyasındaki <code>ai</code> bölümünü güncelleyip siteyi yeniden derleyin.</p>
+      <p class="page-head__lead">Ayarlar yalnızca bu tarayıcıda saklanır. API anahtarı: <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener noreferrer">console.anthropic.com</a> → API Keys → Create Key.</p>
     </header>
     ${editable ? '' : '<p class="msg__note">Bu ayarları yalnızca yöneticiler değiştirebilir.</p>'}
     <form class="settings__form" id="ai-form">
       <fieldset ${editable ? '' : 'disabled'}>
         <label class="field"><span class="field__label">API anahtarı</span>
           <input type="password" id="ai-key" autocomplete="off" spellcheck="false" placeholder="sk-ant-…" value="${esc(local.api_key || '')}">
-          <span class="hint">${keyHint} Boş bırakırsanız sitenin varsayılanı kullanılır.</span>
+          <span class="hint">${keyHint}</span>
         </label>
         <div class="wstep__row">
           <label class="field"><span class="field__label">Model</span>
@@ -557,12 +554,11 @@ export function renderSettings(root) {
           <label class="field field--small"><span class="field__label">En fazla arama</span>
             <input type="number" id="ai-webmax" min="1" max="20" value="${esc(cfg.web_search_max)}">
           </label>
-          <label class="check"><input type="checkbox" id="ai-fb" ${cfg.fallbacks ? 'checked' : ''}> Model reddederse yedek modele geçsin (server-side fallback)</label>
+          <label class="check"><input type="checkbox" id="ai-fb" ${cfg.fallbacks ? 'checked' : ''}> Reddedilirse yedek modele geç</label>
         </div>
         <label class="field"><span class="field__label">Proxy adresi (isteğe bağlı)</span>
           <input type="url" id="ai-base" placeholder="https://…" value="${esc(local.base_url || '')}">
-          <span class="hint">Şirket hesabında anahtarı tarayıcıya vermemek için bir proxy kullanılacaksa adresini girin. Sitenin güvenlik politikasında (CSP) izinli olmalıdır.</span>
-        </label>
+                  </label>
       </fieldset>
       <div class="settings__actions">
         ${editable ? '<button type="submit" class="btn btn--primary">Kaydet</button><button type="button" class="btn btn--ghost" data-act="reset">Varsayılana dön</button>' : ''}
