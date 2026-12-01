@@ -11,10 +11,10 @@ import { recommendSummary } from './engine.js'
 
 const SETTINGS_KEY = 'eska-rehber:ai-ayar'
 const MODELS = [
-  ['claude-sonnet-5-5', 'Claude Sonnet 5.5 (önerilen, ekonomik)'],
+  ['claude-haiku-5-5', 'Claude Haiku 5.5 (en ucuz, varsayılan)'],
+  ['claude-sonnet-5-5', 'Claude Sonnet 5.5 (daha akıllı, ~20 kat pahalı)'],
   ['claude-opus-5-5', 'Claude Opus 5.5'],
   ['claude-opus-5', 'Claude Opus 5'],
-  ['claude-haiku-5-5', 'Claude Haiku 5.5 (en ucuz)'],
 ]
 const EFFORTS = [
   ['low', 'Düşük'],
@@ -31,7 +31,7 @@ const PRICES = {
   'claude-haiku-5-5': [0.1, 0.5, 0.01],
   'claude-fable-5-2': [8, 40, 0.2],
 }
-const DEFAULTS = { model: 'claude-sonnet-5-5', effort: 'medium', max_tokens: 16000, web_search: true, web_search_max: 5, base_url: '', api_key: '', fallbacks: true }
+const DEFAULTS = { model: 'claude-haiku-5-5', effort: 'low', max_tokens: 16000, web_search: true, web_search_max: 2, base_url: '', api_key: '', fallbacks: true }
 
 export function aiConfig() {
   const base = { ...DEFAULTS, ...(ctx.D.ai || {}) }
@@ -297,7 +297,7 @@ export function renderChat(root, navigate, params = {}) {
   }
 
   function costOf(u, model) {
-    const [pi, po, pc] = PRICES[model] || PRICES['claude-sonnet-5-5']
+    const [pi, po, pc] = PRICES[model] || PRICES['claude-haiku-5-5']
     const cw = (u.cache_creation_input_tokens || 0) * pi * 1.25
     return ((u.input_tokens || 0) * pi + (u.output_tokens || 0) * po + (u.cache_read_input_tokens || 0) * pc + cw) / 1e6
   }
@@ -405,7 +405,9 @@ export function renderChat(root, navigate, params = {}) {
         maxRetries: 2,
       })
       const tools = [...makeTools(V, cfg, ui)]
-      if (cfg.web_search) tools.push({ type: 'web_search_20260209', name: 'web_search', max_uses: Number(cfg.web_search_max) || 5 })
+      // Haiku dinamik filtreli web aramasını desteklemez; temel sürüm kullanılır
+      const isHaiku = String(cfg.model).startsWith('claude-haiku')
+      if (cfg.web_search) tools.push({ type: isHaiku ? 'web_search_20250305' : 'web_search_20260209', name: 'web_search', max_uses: Number(cfg.web_search_max) || 2 })
       const params = {
         model: cfg.model,
         max_tokens: Number(cfg.max_tokens) || 16000,
@@ -418,7 +420,8 @@ export function renderChat(root, navigate, params = {}) {
         max_iterations: 12,
         stream: true,
       }
-      if (cfg.fallbacks) {
+      // Haiku 5.5 için sunucu tarafı yedek model yok
+      if (cfg.fallbacks && !isHaiku) {
         params.betas = ['server-side-fallback-2026-07-01']
         params.fallbacks = 'default'
       }
